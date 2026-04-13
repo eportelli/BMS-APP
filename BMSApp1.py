@@ -1,5 +1,7 @@
 import threading
+import time
 import serial
+from serial.tools import list_ports
 from flask import Flask, render_template
 from flask_socketio import SocketIO
 import re
@@ -9,15 +11,27 @@ import re
 app = Flask(__name__)
 socketio = SocketIO(app, async_mode='threading')  # Using threading for compatibility
 
-# Configure serial port (adjust path and baudrate as needed)
-serial_port = serial.Serial('/dev/ttyUSB0', 115200, timeout=1)
-
 # Regular expression pattern for your line format
 alarm_pattern = re.compile(
-    r"Alarm\s(?P<alarm_num>\d+)\s(?P<status>ON|OFF)\s-(?P<time>\d+:\d+:\d+)\s-\sNow:(?P<now>\d+)\sstart:(?P<start>\d+)\send:(?P<end>\d+)"
+    r"Timer\s(?P<timer_num>\d+)\s\[(?P<label>[^\]]+)\]:\s(?P<dayofweek>\d+)\s(?P<start_hour>\d+)\s(?P<start_min>\d+)\s(?P<start_sec>\d+)\s(?P<end_hour>\d+)\s(?P<end_min>\d+)\s(?P<end_sec>\d+)\s(?P<scene1>\d+)\s(?P<scene2>\d+)"
 )
 
-def read_serial():
+
+def get_serial_port(port_name='/dev/ttyUSB0', baudrate=115200, timeout=1):
+    try:
+        port = serial.Serial(port_name, baudrate, timeout=timeout)
+        print(f"Opened serial port {port.name} @ {baudrate} baud, open={port.is_open}")
+        return port
+    except serial.SerialException as e:
+        available = [p.device for p in list_ports.comports()]
+        print(f"Failed to open serial port {port_name}: {e}")
+        print(f"Available serial ports: {available}")
+        raise
+
+
+serial_port = get_serial_port('/dev/ttyUSB0', 115200, timeout=1)
+
+def read_serial(serial_port):
     """Read data from serial and emit to client via WebSocket."""
     while True:
         if serial_port.in_waiting:
@@ -33,6 +47,8 @@ def read_serial():
                     socketio.emit('serial_data', {'data': data})
             except Exception as e:
                 print(f"Serial read error: {e}")
+        else:
+            time.sleep(0.1)
 
 @socketio.on('send_serial')
 def handle_send_serial(message):
@@ -44,16 +60,13 @@ def handle_send_serial(message):
         print(f"Error writing to serial: {e}")
 
 
-# Start serial reading thread
-# serial_thread = threading.Thread(target=read_serial, daemon=True)
-# serial_thread.start()
-
 @app.route('/')
 def index():
     """Serve the main page."""
     return render_template('index.html')
 
 if __name__ == '__main__':
-    threading.Thread(target=read_serial, daemon=True).start()
+    serial_thread = threading.Thread(target=read_serial, args=(serial_port,), daemon=True)
+    serial_thread.start()
     print("Starting Flask-SocketIO server...")
     socketio.run(app, host='0.0.0.0', port=5000)
