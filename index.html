@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>WebSocket Serial Viewer</title>
+  <script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
+</head>
+<body>
+  <h1>Serial Port Data</h1>
+  <pre id="serial-data">Waiting for data...</pre>
+
+  <script>
+    const socket = io();
+    socket.on('serial_data', function(msg) {
+      document.getElementById("serial-data").innerText = msg.data;
+    });
+  </script>
+</body>
+</html>

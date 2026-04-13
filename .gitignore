@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+env/
+build/
+dist/
+*.egg-info/
+# VS Code
+.vscode/
+# macOS
+.DS_Store
+# Logs
+*.log

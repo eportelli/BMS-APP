@@ -1,0 +1,35 @@
+import threading
+import serial
+from flask import Flask, render_template
+from flask_socketio import SocketIO
+
+# Initialize Flask and SocketIO
+app = Flask(__name__)
+socketio = SocketIO(app, async_mode='threading')  # Using threading for compatibility
+
+# Configure serial port (adjust path and baudrate as needed)
+serial_port = serial.Serial('/dev/ttyUSB0', 115200, timeout=1)
+
+def read_serial():
+    """Read data from serial and emit to client via WebSocket."""
+    while True:
+        if serial_port.in_waiting:
+            try:
+                data = serial_port.readline().decode('utf-8').strip()
+                print(f"Emitting: {data}")  # Debug output
+                socketio.emit('serial_data', {'data': data})
+            except Exception as e:
+                print(f"Serial read error: {e}")
+
+# Start serial reading thread
+serial_thread = threading.Thread(target=read_serial, daemon=True)
+serial_thread.start()
+
+@app.route('/')
+def index():
+    """Serve the main page."""
+    return render_template('index1.html')
+
+if __name__ == '__main__':
+    print("Starting Flask-SocketIO server...")
+    socketio.run(app, host='0.0.0.0', port=5000)

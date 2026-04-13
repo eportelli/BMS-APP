@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Alarm Dashboard</title>
+  <script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #f0f0f0; }
+    h1 { color: #333; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+    th, td { border: 1px solid #999; padding: 8px; text-align: center; }
+    #serial-log { background: #fff; padding: 10px; border: 1px solid #ccc; height: 120px; overflow-y: auto; font-family: monospace; }
+    #send-container { margin-top: 10px; }
+    input[type="text"] { width: 300px; padding: 6px; }
+    button { padding: 6px 12px; }
+  </style>
+</head>
+<body>
+  <h1>Live Alarm Viewer</h1>
+  <table id="alarm-table">
+    <thead>
+      <tr>
+        <th>Alarm #</th>
+        <th>Status</th>
+        <th>Time</th>
+        <th>Now</th>
+        <th>Start</th>
+        <th>End</th>
+      </tr>
+    </thead>
+    <tbody id="alarm-body"></tbody>
+  </table>
+
+  <div id="send-container">
+    <input type="text" id="serial-input" placeholder="Send to serial..." />
+    <button onclick="sendToSerial()">Send</button>
+  </div>
+
+  <h2>Raw Serial Log</h2>
+  <div id="serial-log">Waiting for data...</div>
+
+  <script>
+    const socket = io();
+    const alarmBody = document.getElementById("alarm-body");
+    const logEl = document.getElementById("serial-log");
+
+    socket.on('connect', () => {
+      console.log("Connected");
+      logEl.innerText = '';
+    });
+
+    socket.on('alarm_update', function(data) {
+      const alarmId = `alarm-${data.alarm_num}`;
+      let row = document.getElementById(alarmId);
+      if (!row) {
+        row = document.createElement('tr');
+        row.id = alarmId;
+        for (let i = 0; i < 6; i++) {
+          row.appendChild(document.createElement('td'));
+        }
+        alarmBody.appendChild(row);
+      }
+
+      const cells = row.getElementsByTagName('td');
+      cells[0].innerText = data.alarm_num;
+      cells[1].innerText = data.status;
+      cells[2].innerText = data.time;
+      cells[3].innerText = data.now;
+      cells[4].innerText = data.start;
+      cells[5].innerText = data.end;
+    });
+
+    socket.on('serial_data', function(msg) {
+      logEl.innerText += msg.data + '\n';
+      logEl.scrollTop = logEl.scrollHeight;
+    });
+
+    function sendToSerial() {
+      const inputEl = document.getElementById("serial-input");
+      const text = inputEl.value.trim();
+      if (text !== "") {
+        socket.emit('send_serial', { data: text });
+        inputEl.value = "";
+      }
+    }
+  </script>
+</body>
+</html>
